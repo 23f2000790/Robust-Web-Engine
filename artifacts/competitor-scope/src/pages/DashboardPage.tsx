@@ -11,6 +11,7 @@ import {
   Swords,
   Grid2X2,
   Sparkles,
+  AlertTriangle,
 } from "lucide-react";
 import {
   useGetAnalysis,
@@ -181,6 +182,55 @@ function AISection({ children }: { children: React.ReactNode }) {
   );
 }
 
+function clientDataQuality(company: CompanyProfile): "good" | "partial" | "limited" {
+  let score = 0;
+  if (company.name && company.name !== company.domain) score++;
+  if (company.tagline) score++;
+  if (company.features.length > 3) score++;
+  if (company.messaging?.headline) score++;
+  if (company.messaging?.valueProp) score++;
+  if (company.pricing?.model) score++;
+  if (score >= 4) return "good";
+  if (score >= 2) return "partial";
+  return "limited";
+}
+
+function DataWarning({ company }: { company: CompanyProfile }) {
+  const quality = clientDataQuality(company);
+  if (quality === "good") return null;
+
+  const msg = quality === "limited"
+    ? `${company.domain}'s website is bot-protected — most data could not be scraped. AI analysis for this competitor may be incomplete.`
+    : `${company.domain}'s data is partially available. Some details may be missing.`;
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 8,
+        backgroundColor: "var(--caution-bg)",
+        border: "1px solid var(--caution)",
+        borderRadius: "var(--radius-sm, 6px)",
+        padding: "10px 14px",
+        marginBottom: 12,
+      }}
+    >
+      <AlertTriangle size={14} strokeWidth={1.5} color="var(--caution)" style={{ flexShrink: 0, marginTop: 1 }} />
+      <span
+        style={{
+          fontFamily: "var(--font-sans)",
+          fontSize: 12,
+          color: "var(--caution)",
+          lineHeight: 1.5,
+        }}
+      >
+        {msg}
+      </span>
+    </div>
+  );
+}
+
 // ─── OVERVIEW TAB ─────────────────────────────────────────────────────────────
 
 function OverviewTab({ companies }: { companies: CompanyProfile[] }) {
@@ -212,6 +262,7 @@ function OverviewTab({ companies }: { companies: CompanyProfile[] }) {
               boxShadow: "var(--shadow-sm)",
             }}
           >
+            <DataWarning company={company} />
             {/* Header */}
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
               {company.favicon ? (
@@ -1061,10 +1112,13 @@ function BattleCardsTab({
   battleCards: BattleCard[];
   companies: CompanyProfile[];
 }) {
+  const limitedCompetitors = companies.filter((c) => !c.isOwn && clientDataQuality(c) === "limited");
+
   if (!battleCards || battleCards.length === 0) {
     return (
       <div>
         <ContextLine>Battle cards are generated after the AI analysis completes.</ContextLine>
+        {limitedCompetitors.map((c) => <DataWarning key={c.domain} company={c} />)}
         <p style={{ color: "var(--text-tertiary)", fontFamily: "var(--font-sans)", fontSize: 14 }}>
           No battle cards available yet.
         </p>
@@ -1078,6 +1132,7 @@ function BattleCardsTab({
         Sales battle cards for each competitor. Use these talking points in
         competitive deals.
       </ContextLine>
+      {limitedCompetitors.map((c) => <DataWarning key={c.domain} company={c} />)}
 
       <div
         style={{
@@ -1199,14 +1254,19 @@ interface SwotData {
 function SwotTab({
   swot,
   competitiveBrief,
+  companies,
 }: {
   swot: SwotData | null;
   competitiveBrief: string | null;
+  companies: CompanyProfile[];
 }) {
+  const limitedCompetitors = companies.filter((c) => !c.isOwn && clientDataQuality(c) === "limited");
+
   if (!swot) {
     return (
       <div>
         <ContextLine>SWOT analysis is generated after AI analysis completes.</ContextLine>
+        {limitedCompetitors.map((c) => <DataWarning key={c.domain} company={c} />)}
         <p style={{ color: "var(--text-tertiary)", fontFamily: "var(--font-sans)", fontSize: 14 }}>
           No SWOT data available yet.
         </p>
@@ -1226,6 +1286,7 @@ function SwotTab({
       <ContextLine>
         SWOT analysis for your company relative to the competitive landscape.
       </ContextLine>
+      {limitedCompetitors.map((c) => <DataWarning key={c.domain} company={c} />)}
 
       {competitiveBrief && (
         <AISection>
@@ -1584,6 +1645,7 @@ export default function DashboardPage() {
               <SwotTab
                 swot={data.results?.swot as SwotData | null}
                 competitiveBrief={data.results?.competitiveBrief ?? null}
+                companies={companies}
               />
             )}
           </>

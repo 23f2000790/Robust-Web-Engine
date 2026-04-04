@@ -180,7 +180,12 @@ export async function generateSWOT(
   const ownSummary = summarizeCompany(ownCompany);
   const compSummaries = competitors.map(summarizeCompany).join("\n\n");
 
-  const prompt = `Perform a SWOT analysis for ${ownCompany.name || ownCompany.domain}.
+  const prompt = `Perform a SWOT analysis for ${ownCompany.name || ownCompany.domain} based strictly on the scraped data below.
+
+CRITICAL RULES:
+- Only reference facts that appear explicitly in the data below.
+- If a competitor's data is marked LIMITED or PARTIAL, do NOT invent capabilities or market positions for them. Instead, acknowledge the data gap (e.g., "Competitor data was limited — full comparison not possible").
+- Do NOT pad output with generic industry statements. Every bullet must be grounded in the data.
 
 YOUR COMPANY:
 ${ownSummary}
@@ -190,13 +195,13 @@ ${compSummaries}
 
 Return a JSON object:
 {
-  "strengths": ["strength1", "strength2", ... 4-6 items],
-  "weaknesses": ["weakness1", "weakness2", ... 3-5 items],
-  "opportunities": ["opportunity1", ... 3-5 items],
-  "threats": ["threat1", "threat2", ... 3-5 items]
+  "strengths": ["strength1", "strength2", ... 4-6 items based on actual data],
+  "weaknesses": ["weakness1", "weakness2", ... 3-5 items, including honest gaps in your own data],
+  "opportunities": ["opportunity1", ... 3-5 items grounded in what was actually found"],
+  "threats": ["threat1", "threat2", ... 3-5 items, noting if threat assessment is limited by missing competitor data]
 }
 
-Be specific and actionable. Base everything on the actual data provided. Return ONLY valid JSON.`;
+Return ONLY valid JSON.`;
 
   try {
     const response = await callOpenAI([
@@ -223,7 +228,14 @@ export async function generateBattleCards(
   const battleCards: BattleCard[] = [];
 
   for (const competitor of competitors) {
-    const prompt = `Create a sales battle card comparing ${ownCompany.name || ownCompany.domain} vs ${competitor.name || competitor.domain}.
+    const compQuality = dataQualityScore(competitor);
+    const qualityNote = compQuality < 3
+      ? `\nNOTE: Competitor data is LIMITED (website was bot-protected or could not be scraped). Only reference what is explicitly listed. Do NOT fabricate competitor capabilities. Where data is missing, say so directly (e.g., "Competitor pricing unknown — could not be scraped").`
+      : compQuality < 5
+      ? `\nNOTE: Competitor data is PARTIAL. Be conservative — only reference facts explicitly in the data.`
+      : "";
+
+    const prompt = `Create a sales battle card comparing ${ownCompany.name || ownCompany.domain} vs ${competitor.name || competitor.domain}.${qualityNote}
 
 YOUR COMPANY (${ownCompany.domain}):
 ${summarizeCompany(ownCompany)}
@@ -278,18 +290,25 @@ export async function generateCompetitiveBrief(
 
   const all = [ownCompany, ...competitors];
 
-  const prompt = `Write a concise competitive brief (executive summary) for ${ownCompany.name || ownCompany.domain}.
+  const sparseCompetitors = competitors.filter((c) => dataQualityScore(c) < 3).map((c) => c.domain);
+  const sparseNote = sparseCompetitors.length > 0
+    ? `\nDATA CAVEAT: The following competitors could not be fully scraped (likely bot-protected): ${sparseCompetitors.join(", ")}. Do NOT invent data about them. Explicitly acknowledge these gaps in your brief.`
+    : "";
+
+  const prompt = `Write a concise competitive brief (executive summary) for ${ownCompany.name || ownCompany.domain}.${sparseNote}
+
+RULES: Only reference facts explicitly present in the company profiles below. Where data is missing, say so — do not fill gaps with assumptions or industry generalities.
 
 Companies analyzed:
 ${all.map(summarizeCompany).join("\n\n---\n\n")}
 
 Write a 3-4 paragraph executive summary covering:
-1. Market landscape overview
-2. How ${ownCompany.name || ownCompany.domain} is positioned vs competitors
-3. Key competitive threats and opportunities
+1. Market landscape overview (based only on what was scraped)
+2. How ${ownCompany.name || ownCompany.domain} is positioned vs competitors (noting where competitor data was unavailable)
+3. Key competitive threats and opportunities grounded in the data
 4. Strategic recommendations
 
-Be specific, use data from the profiles. Write in a professional analyst tone. Plain text only, no markdown.`;
+Professional analyst tone. Plain text only, no markdown, no bullet points.`;
 
   try {
     const response = await callOpenAI(
@@ -312,19 +331,38 @@ Be specific, use data from the profiles. Write in a professional analyst tone. P
   }
 }
 
+function dataQualityScore(company: CompanyProfile): number {
+  let score = 0;
+  if (company.name && company.name !== company.domain) score++;
+  if (company.tagline) score++;
+  if (company.description) score++;
+  if (company.features.length > 3) score++;
+  if (company.messaging.headline) score++;
+  if (company.messaging.valueProp) score++;
+  if (company.pricing.model) score++;
+  return score; // 0–7, >=4 = good, <3 = sparse
+}
+
 function summarizeCompany(company: CompanyProfile): string {
-  return `Company: ${company.name || company.domain} (${company.domain})
-Tagline: ${company.tagline || "N/A"}
-Description: ${company.description || "N/A"}
-Pricing Model: ${company.pricing.model || "Unknown"}
-Pricing Tiers: ${company.pricing.tiers.map((t) => `${t.name}: ${t.price ?? "N/A"}`).join(", ") || "N/A"}
+  const quality = dataQualityScore(company);
+  const sparseWarning = quality < 3
+    ? `\n⚠️  DATA QUALITY: LIMITED — website could not be fully scraped (likely bot-protected). Only use data explicitly listed below; do NOT invent or assume additional details.`
+    : quality < 5
+    ? `\n⚠️  DATA QUALITY: PARTIAL — some sections are incomplete.`
+    : "";
+
+  return `Company: ${company.name || company.domain} (${company.domain})${sparseWarning}
+Tagline: ${company.tagline || "NOT AVAILABLE"}
+Description: ${company.description || "NOT AVAILABLE"}
+Pricing Model: ${company.pricing.model || "NOT AVAILABLE"}
+Pricing Tiers: ${company.pricing.tiers.map((t) => `${t.name}: ${t.price ?? "N/A"}`).join(", ") || "NOT AVAILABLE"}
 Has Free Trial: ${company.pricing.hasFreeTrial}
-Features (top 10): ${company.features.slice(0, 10).join(", ") || "N/A"}
+Features detected (${company.features.length}): ${company.features.slice(0, 10).join(", ") || "NONE DETECTED"}
 Tech Stack: Frontend: ${company.techStack.frontend.join(", ") || "N/A"} | Backend: ${company.techStack.backend.join(", ") || "N/A"} | Analytics: ${company.techStack.analytics.join(", ") || "N/A"}
-Target Audience: ${company.messaging.targetAudience || "N/A"}
-Value Proposition: ${company.messaging.valueProp || "N/A"}
-Headline: ${company.messaging.headline || "N/A"}
-Tone: ${company.messaging.toneKeywords.join(", ") || "N/A"}
+Target Audience: ${company.messaging.targetAudience || "NOT AVAILABLE"}
+Value Proposition: ${company.messaging.valueProp || "NOT AVAILABLE"}
+Hero Headline: ${company.messaging.headline || "NOT AVAILABLE"}
+Tone: ${company.messaging.toneKeywords.join(", ") || "NOT AVAILABLE"}
 Design Style: ${company.designStyle || "N/A"}
 SEO: Title="${company.seo.title || "N/A"}" | Word Count: ${company.seo.wordCount} | Has Structured Data: ${company.seo.hasStructuredData}`;
 }
