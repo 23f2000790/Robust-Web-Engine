@@ -69,19 +69,19 @@ async function callOpenAI(
   temperature = 0.4,
   maxTokens = 2000
 ): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is not set");
+  const token = process.env.AIPIPE_TOKEN;
+  if (!token) {
+    throw new Error("AIPIPE_TOKEN is not set");
   }
 
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+  const response = await fetch("https://aipipe.org/openrouter/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      model: "google/gemini-2.0-flash-lite-001",
       messages,
       temperature,
       max_tokens: maxTokens,
@@ -90,7 +90,7 @@ async function callOpenAI(
 
   if (!response.ok) {
     const error = await response.text();
-    throw new Error(`OpenAI API error: ${response.status} ${error}`);
+    throw new Error(`AI API error: ${response.status} ${error}`);
   }
 
   const data = (await response.json()) as {
