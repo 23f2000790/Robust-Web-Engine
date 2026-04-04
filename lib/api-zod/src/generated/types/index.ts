@@ -6,4 +6,24 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./analysis";
+export * from "./analysisDetail";
+export * from "./analysisDetailResults";
+export * from "./analysisDetailStatus";
+export * from "./analysisStatus";
+export * from "./analysisStatusProperty";
+export * from "./analysisStatusStatus";
+export * from "./analysisStep";
+export * from "./analysisStepStatus";
+export * from "./battleCard";
+export * from "./companyProfile";
+export * from "./companyProfileSentiment";
+export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./messagingProfile";
+export * from "./pricingInfo";
+export * from "./pricingInfoModel";
+export * from "./pricingTier";
+export * from "./seoProfile";
+export * from "./startAnalysisBody";
+export * from "./techStack";

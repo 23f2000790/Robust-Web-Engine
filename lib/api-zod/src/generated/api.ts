@@ -14,3 +14,158 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Start a new competitor analysis
+ */
+export const StartAnalysisBody = zod.object({
+  yourUrl: zod.string().describe("Your company website URL"),
+  competitorUrls: zod
+    .array(zod.string())
+    .describe("List of competitor URLs (1-4)"),
+});
+
+/**
+ * @summary List past analyses
+ */
+export const ListAnalysesResponseItem = zod.object({
+  id: zod.string(),
+  yourUrl: zod.string(),
+  competitorUrls: zod.array(zod.string()),
+  status: zod.enum(["pending", "running", "complete", "failed"]),
+  createdAt: zod.string(),
+  completedAt: zod.string().nullable(),
+});
+export const ListAnalysesResponse = zod.array(ListAnalysesResponseItem);
+
+/**
+ * @summary Get analysis by ID
+ */
+export const GetAnalysisParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetAnalysisResponse = zod.object({
+  id: zod.string(),
+  yourUrl: zod.string(),
+  competitorUrls: zod.array(zod.string()),
+  status: zod.enum(["pending", "running", "complete", "failed"]),
+  createdAt: zod.string(),
+  completedAt: zod.string().nullable(),
+  results: zod
+    .object({
+      companies: zod.array(
+        zod.object({
+          url: zod.string(),
+          domain: zod.string(),
+          name: zod.string(),
+          isOwn: zod.boolean(),
+          favicon: zod.string().nullable(),
+          tagline: zod.string().nullable(),
+          description: zod.string().nullable(),
+          pricing: zod.object({
+            model: zod
+              .union([
+                zod.literal("Freemium"),
+                zod.literal("Free"),
+                zod.literal("Paid"),
+                zod.literal("Usage-based"),
+                zod.literal("Enterprise"),
+                zod.literal("Open-source"),
+                zod.literal(null),
+              ])
+              .nullable(),
+            tiers: zod.array(
+              zod.object({
+                name: zod.string(),
+                price: zod.string().nullable(),
+                period: zod.string().nullable(),
+                features: zod.array(zod.string()),
+              }),
+            ),
+            hasFreeTrial: zod.boolean(),
+            raw: zod.string().nullable(),
+          }),
+          features: zod.array(zod.string()),
+          techStack: zod.object({
+            frontend: zod.array(zod.string()),
+            backend: zod.array(zod.string()),
+            analytics: zod.array(zod.string()),
+            hosting: zod.array(zod.string()),
+            cms: zod.array(zod.string()),
+            other: zod.array(zod.string()),
+          }),
+          messaging: zod.object({
+            headline: zod.string().nullable(),
+            subheadline: zod.string().nullable(),
+            cta: zod.string().nullable(),
+            toneKeywords: zod.array(zod.string()),
+            targetAudience: zod.string().nullable(),
+            valueProp: zod.string().nullable(),
+          }),
+          seo: zod.object({
+            title: zod.string().nullable(),
+            metaDescription: zod.string().nullable(),
+            h1: zod.string().nullable(),
+            hasStructuredData: zod.boolean(),
+            hasOpenGraph: zod.boolean(),
+            hasTwitterCard: zod.boolean(),
+            pageSpeed: zod.string().nullable(),
+            canonicalUrl: zod.string().nullable(),
+            internalLinksCount: zod.number(),
+            wordCount: zod.number(),
+          }),
+          designStyle: zod.string().nullable(),
+          sentiment: zod
+            .union([
+              zod.literal("Positive"),
+              zod.literal("Neutral"),
+              zod.literal("Negative"),
+              zod.literal(null),
+            ])
+            .nullable(),
+        }),
+      ),
+      swot: zod
+        .object({
+          strengths: zod.array(zod.string()),
+          weaknesses: zod.array(zod.string()),
+          opportunities: zod.array(zod.string()),
+          threats: zod.array(zod.string()),
+        })
+        .nullable(),
+      battleCards: zod.array(
+        zod.object({
+          competitorDomain: zod.string(),
+          winReasons: zod.array(zod.string()),
+          loseReasons: zod.array(zod.string()),
+          keyDifferences: zod.array(zod.string()),
+          talkingPoints: zod.array(zod.string()),
+        }),
+      ),
+      competitiveBrief: zod.string().nullable(),
+    })
+    .nullable(),
+});
+
+/**
+ * @summary Get analysis progress/status
+ */
+export const GetAnalysisStatusParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetAnalysisStatusResponse = zod.object({
+  id: zod.string(),
+  status: zod.enum(["pending", "running", "complete", "failed"]),
+  steps: zod.array(
+    zod.object({
+      name: zod.string(),
+      label: zod.string(),
+      status: zod.enum(["pending", "running", "complete", "failed"]),
+      message: zod.string().nullable(),
+    }),
+  ),
+  currentStep: zod.string().nullable(),
+  progress: zod.number().describe("0-100"),
+});

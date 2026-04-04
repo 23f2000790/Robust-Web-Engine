@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: analysis
+    description: Competitor analysis operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,95 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /analyses:
+    post:
+      operationId: startAnalysis
+      tags: [analysis]
+      summary: Start a new competitor analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartAnalysisBody"
+      responses:
+        "201":
+          description: Analysis started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      operationId: listAnalyses
+      tags: [analysis]
+      summary: List past analyses
+      responses:
+        "200":
+          description: List of analyses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Analysis"
+
+  /analyses/{id}:
+    get:
+      operationId: getAnalysis
+      tags: [analysis]
+      summary: Get analysis by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Analysis details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /analyses/{id}/status:
+    get:
+      operationId: getAnalysisStatus
+      tags: [analysis]
+      summary: Get analysis progress/status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Analysis status with steps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisStatus"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +125,374 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    StartAnalysisBody:
+      type: object
+      properties:
+        yourUrl:
+          type: string
+          description: Your company website URL
+        competitorUrls:
+          type: array
+          items:
+            type: string
+          description: List of competitor URLs (1-4)
+      required:
+        - yourUrl
+        - competitorUrls
+
+    Analysis:
+      type: object
+      properties:
+        id:
+          type: string
+        yourUrl:
+          type: string
+        competitorUrls:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [pending, running, complete, failed]
+        createdAt:
+          type: string
+        completedAt:
+          type: ["string", "null"]
+      required:
+        - id
+        - yourUrl
+        - competitorUrls
+        - status
+        - createdAt
+        - completedAt
+
+    AnalysisStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, complete, failed]
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalysisStep"
+        currentStep:
+          type: ["string", "null"]
+        progress:
+          type: integer
+          description: 0-100
+      required:
+        - id
+        - status
+        - steps
+        - currentStep
+        - progress
+
+    AnalysisStep:
+      type: object
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, complete, failed]
+        message:
+          type: ["string", "null"]
+      required:
+        - name
+        - label
+        - status
+        - message
+
+    AnalysisDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        yourUrl:
+          type: string
+        competitorUrls:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [pending, running, complete, failed]
+        createdAt:
+          type: string
+        completedAt:
+          type: ["string", "null"]
+        results:
+          type: ["object", "null"]
+          properties:
+            companies:
+              type: array
+              items:
+                $ref: "#/components/schemas/CompanyProfile"
+            swot:
+              type: ["object", "null"]
+              properties:
+                strengths:
+                  type: array
+                  items:
+                    type: string
+                weaknesses:
+                  type: array
+                  items:
+                    type: string
+                opportunities:
+                  type: array
+                  items:
+                    type: string
+                threats:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - strengths
+                - weaknesses
+                - opportunities
+                - threats
+            battleCards:
+              type: array
+              items:
+                $ref: "#/components/schemas/BattleCard"
+            competitiveBrief:
+              type: ["string", "null"]
+          required:
+            - companies
+            - swot
+            - battleCards
+            - competitiveBrief
+      required:
+        - id
+        - yourUrl
+        - competitorUrls
+        - status
+        - createdAt
+        - completedAt
+        - results
+
+    CompanyProfile:
+      type: object
+      properties:
+        url:
+          type: string
+        domain:
+          type: string
+        name:
+          type: string
+        isOwn:
+          type: boolean
+        favicon:
+          type: ["string", "null"]
+        tagline:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        pricing:
+          $ref: "#/components/schemas/PricingInfo"
+        features:
+          type: array
+          items:
+            type: string
+        techStack:
+          $ref: "#/components/schemas/TechStack"
+        messaging:
+          $ref: "#/components/schemas/MessagingProfile"
+        seo:
+          $ref: "#/components/schemas/SeoProfile"
+        designStyle:
+          type: ["string", "null"]
+        sentiment:
+          type: ["string", "null"]
+          enum: [Positive, Neutral, Negative, null]
+      required:
+        - url
+        - domain
+        - name
+        - isOwn
+        - favicon
+        - tagline
+        - description
+        - pricing
+        - features
+        - techStack
+        - messaging
+        - seo
+        - designStyle
+        - sentiment
+
+    PricingInfo:
+      type: object
+      properties:
+        model:
+          type: ["string", "null"]
+          enum: [Freemium, Free, Paid, Usage-based, Enterprise, Open-source, null]
+        tiers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricingTier"
+        hasFreeTrial:
+          type: boolean
+        raw:
+          type: ["string", "null"]
+      required:
+        - model
+        - tiers
+        - hasFreeTrial
+        - raw
+
+    PricingTier:
+      type: object
+      properties:
+        name:
+          type: string
+        price:
+          type: ["string", "null"]
+        period:
+          type: ["string", "null"]
+        features:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - price
+        - period
+        - features
+
+    TechStack:
+      type: object
+      properties:
+        frontend:
+          type: array
+          items:
+            type: string
+        backend:
+          type: array
+          items:
+            type: string
+        analytics:
+          type: array
+          items:
+            type: string
+        hosting:
+          type: array
+          items:
+            type: string
+        cms:
+          type: array
+          items:
+            type: string
+        other:
+          type: array
+          items:
+            type: string
+      required:
+        - frontend
+        - backend
+        - analytics
+        - hosting
+        - cms
+        - other
+
+    MessagingProfile:
+      type: object
+      properties:
+        headline:
+          type: ["string", "null"]
+        subheadline:
+          type: ["string", "null"]
+        cta:
+          type: ["string", "null"]
+        toneKeywords:
+          type: array
+          items:
+            type: string
+        targetAudience:
+          type: ["string", "null"]
+        valueProp:
+          type: ["string", "null"]
+      required:
+        - headline
+        - subheadline
+        - cta
+        - toneKeywords
+        - targetAudience
+        - valueProp
+
+    SeoProfile:
+      type: object
+      properties:
+        title:
+          type: ["string", "null"]
+        metaDescription:
+          type: ["string", "null"]
+        h1:
+          type: ["string", "null"]
+        hasStructuredData:
+          type: boolean
+        hasOpenGraph:
+          type: boolean
+        hasTwitterCard:
+          type: boolean
+        pageSpeed:
+          type: ["string", "null"]
+        canonicalUrl:
+          type: ["string", "null"]
+        internalLinksCount:
+          type: integer
+        wordCount:
+          type: integer
+      required:
+        - title
+        - metaDescription
+        - h1
+        - hasStructuredData
+        - hasOpenGraph
+        - hasTwitterCard
+        - pageSpeed
+        - canonicalUrl
+        - internalLinksCount
+        - wordCount
+
+    BattleCard:
+      type: object
+      properties:
+        competitorDomain:
+          type: string
+        winReasons:
+          type: array
+          items:
+            type: string
+        loseReasons:
+          type: array
+          items:
+            type: string
+        keyDifferences:
+          type: array
+          items:
+            type: string
+        talkingPoints:
+          type: array
+          items:
+            type: string
+      required:
+        - competitorDomain
+        - winReasons
+        - loseReasons
+        - keyDifferences
+        - talkingPoints

@@ -8,3 +8,229 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface StartAnalysisBody {
+  /** Your company website URL */
+  yourUrl: string;
+  /** List of competitor URLs (1-4) */
+  competitorUrls: string[];
+}
+
+export type AnalysisStatusProperty =
+  (typeof AnalysisStatusProperty)[keyof typeof AnalysisStatusProperty];
+
+export const AnalysisStatusProperty = {
+  pending: "pending",
+  running: "running",
+  complete: "complete",
+  failed: "failed",
+} as const;
+
+export interface Analysis {
+  id: string;
+  yourUrl: string;
+  competitorUrls: string[];
+  status: AnalysisStatusProperty;
+  createdAt: string;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export type AnalysisStatusStatus =
+  (typeof AnalysisStatusStatus)[keyof typeof AnalysisStatusStatus];
+
+export const AnalysisStatusStatus = {
+  pending: "pending",
+  running: "running",
+  complete: "complete",
+  failed: "failed",
+} as const;
+
+export type AnalysisStepStatus =
+  (typeof AnalysisStepStatus)[keyof typeof AnalysisStepStatus];
+
+export const AnalysisStepStatus = {
+  pending: "pending",
+  running: "running",
+  complete: "complete",
+  failed: "failed",
+} as const;
+
+export interface AnalysisStep {
+  name: string;
+  label: string;
+  status: AnalysisStepStatus;
+  /** @nullable */
+  message: string | null;
+}
+
+export interface AnalysisStatus {
+  id: string;
+  status: AnalysisStatusStatus;
+  steps: AnalysisStep[];
+  /** @nullable */
+  currentStep: string | null;
+  /** 0-100 */
+  progress: number;
+}
+
+export type AnalysisDetailStatus =
+  (typeof AnalysisDetailStatus)[keyof typeof AnalysisDetailStatus];
+
+export const AnalysisDetailStatus = {
+  pending: "pending",
+  running: "running",
+  complete: "complete",
+  failed: "failed",
+} as const;
+
+/**
+ * @nullable
+ */
+export type PricingInfoModel =
+  | (typeof PricingInfoModel)[keyof typeof PricingInfoModel]
+  | null;
+
+export const PricingInfoModel = {
+  Freemium: "Freemium",
+  Free: "Free",
+  Paid: "Paid",
+  "Usage-based": "Usage-based",
+  Enterprise: "Enterprise",
+  "Open-source": "Open-source",
+} as const;
+
+export interface PricingTier {
+  name: string;
+  /** @nullable */
+  price: string | null;
+  /** @nullable */
+  period: string | null;
+  features: string[];
+}
+
+export interface PricingInfo {
+  /** @nullable */
+  model: PricingInfoModel;
+  tiers: PricingTier[];
+  hasFreeTrial: boolean;
+  /** @nullable */
+  raw: string | null;
+}
+
+export interface TechStack {
+  frontend: string[];
+  backend: string[];
+  analytics: string[];
+  hosting: string[];
+  cms: string[];
+  other: string[];
+}
+
+export interface MessagingProfile {
+  /** @nullable */
+  headline: string | null;
+  /** @nullable */
+  subheadline: string | null;
+  /** @nullable */
+  cta: string | null;
+  toneKeywords: string[];
+  /** @nullable */
+  targetAudience: string | null;
+  /** @nullable */
+  valueProp: string | null;
+}
+
+export interface SeoProfile {
+  /** @nullable */
+  title: string | null;
+  /** @nullable */
+  metaDescription: string | null;
+  /** @nullable */
+  h1: string | null;
+  hasStructuredData: boolean;
+  hasOpenGraph: boolean;
+  hasTwitterCard: boolean;
+  /** @nullable */
+  pageSpeed: string | null;
+  /** @nullable */
+  canonicalUrl: string | null;
+  internalLinksCount: number;
+  wordCount: number;
+}
+
+/**
+ * @nullable
+ */
+export type CompanyProfileSentiment =
+  | (typeof CompanyProfileSentiment)[keyof typeof CompanyProfileSentiment]
+  | null;
+
+export const CompanyProfileSentiment = {
+  Positive: "Positive",
+  Neutral: "Neutral",
+  Negative: "Negative",
+} as const;
+
+export interface CompanyProfile {
+  url: string;
+  domain: string;
+  name: string;
+  isOwn: boolean;
+  /** @nullable */
+  favicon: string | null;
+  /** @nullable */
+  tagline: string | null;
+  /** @nullable */
+  description: string | null;
+  pricing: PricingInfo;
+  features: string[];
+  techStack: TechStack;
+  messaging: MessagingProfile;
+  seo: SeoProfile;
+  /** @nullable */
+  designStyle: string | null;
+  /** @nullable */
+  sentiment: CompanyProfileSentiment;
+}
+
+export interface BattleCard {
+  competitorDomain: string;
+  winReasons: string[];
+  loseReasons: string[];
+  keyDifferences: string[];
+  talkingPoints: string[];
+}
+
+/**
+ * @nullable
+ */
+export type AnalysisDetailResults = {
+  companies: CompanyProfile[];
+  /** @nullable */
+  swot: {
+    strengths: string[];
+    weaknesses: string[];
+    opportunities: string[];
+    threats: string[];
+  } | null;
+  battleCards: BattleCard[];
+  /** @nullable */
+  competitiveBrief: string | null;
+} | null;
+
+export interface AnalysisDetail {
+  id: string;
+  yourUrl: string;
+  competitorUrls: string[];
+  status: AnalysisDetailStatus;
+  createdAt: string;
+  /** @nullable */
+  completedAt: string | null;
+  /** @nullable */
+  results: AnalysisDetailResults;
+}
