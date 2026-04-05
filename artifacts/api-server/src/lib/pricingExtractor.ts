@@ -15,11 +15,14 @@ export interface PricingInfo {
 }
 
 const PRICE_REGEX = /\$[\d,]+(?:\.\d{2})?(?:\s*(?:\/|per|a)\s*(?:month|mo|year|yr|user|seat|request|k))?/gi;
-const FREE_KEYWORDS = /\bfree\b|\bfreemium\b|\bforever free\b|\bfree plan\b|\bfree tier\b/i;
-const ENTERPRISE_KEYWORDS = /enterprise|custom pricing|contact us|contact sales|talk to sales|custom plan/i;
+const FREE_KEYWORDS = /\bfree\b|\bfreemium\b|\bforever free\b|\bfree plan\b|\bfree tier\b|\bfree forever\b|\bfree account\b/i;
+const ENTERPRISE_KEYWORDS = /enterprise|custom pricing|contact us|contact sales|talk to sales|custom plan|request a quote|get a quote|get in touch|schedule a (call|demo|consultation)/i;
 const USAGE_KEYWORDS = /pay as you go|usage.based|per request|per api call|per message|per token/i;
 const OPEN_SOURCE_KEYWORDS = /open.source|open source|github\.com|apache license|mit license/i;
 const FREE_TRIAL_KEYWORDS = /free trial|try for free|14.day|30.day|7.day|\d+ day trial/i;
+// Detect true service/agency businesses where "free" means "free consultation", not a free SaaS tier
+// Deliberately narrow — avoid matching SaaS/tech companies that incidentally use words like "services" or "strategy"
+const SERVICE_AGENCY_KEYWORDS = /\b(marketing agency|digital agency|advertising agency|creative agency|design agency|seo agency|pr agency|full.service agency|full service agency|consulting firm|we are an agency|our agency)\b/i;
 
 export function extractPricingInfo(
   html: string,
@@ -39,23 +42,22 @@ export function extractPricingInfo(
   const hasUsageBased = USAGE_KEYWORDS.test(text);
   const isOpenSource = OPEN_SOURCE_KEYWORDS.test(text);
   const hasFreeTrial = FREE_TRIAL_KEYWORDS.test(text);
+  const isServiceBusiness = SERVICE_AGENCY_KEYWORDS.test(text);
 
   // Find all prices in text
   const prices = combinedHtml.match(PRICE_REGEX) || [];
 
+  // Parse tier cards first — JS-rendered sites may have tier cards but no visible $ prices
+  const tierContainers = combinedHtml ? parsePricingTiers(combinedHtml) : [];
+  const hasTiers = tierContainers.length >= 2;
+
   let model: PricingInfo["model"] = null;
   if (isOpenSource) model = "Open-source";
   else if (hasUsageBased) model = "Usage-based";
-  else if (hasFree && prices.length > 0) model = "Freemium";
-  else if (hasFree && prices.length === 0) model = "Free";
-  else if (hasEnterprise && prices.length === 0) model = "Enterprise";
-  else if (prices.length > 0) model = "Paid";
-
-  // Try to extract pricing tiers
-  const tiers: PricingTier[] = [];
-  const tierContainers = combinedHtml
-    ? parsePricingTiers(combinedHtml)
-    : [];
+  else if (hasFree && (prices.length > 0 || hasTiers)) model = "Freemium"; // tiers found = clearly a paid product with free option
+  else if (hasFree && !isServiceBusiness) model = "Free";
+  else if (hasEnterprise || (isServiceBusiness && prices.length === 0)) model = "Enterprise";
+  else if (prices.length > 0 || hasTiers) model = "Paid";
 
   // Extract raw pricing snippet
   const pricingSection = extractPricingSection(combinedHtml);

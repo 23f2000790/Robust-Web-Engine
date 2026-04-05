@@ -184,6 +184,10 @@ export async function scrapePage(rawUrl: string): Promise<ScrapedPage> {
       if (result.statusCode === 200 && result.html.length > 500) {
         return result;
       }
+      // Page does not exist — no point trying other strategies
+      if (result.statusCode === 404) {
+        return result;
+      }
       if (result.statusCode === 403 || result.statusCode === 429) {
         logger.warn({ url, status: result.statusCode }, "Bot-blocked, trying next strategy");
         break; // Don't retry the same URL with different agents if Cloudflare blocked
@@ -202,6 +206,10 @@ export async function scrapePage(rawUrl: string): Promise<ScrapedPage> {
     const altUrl = `${parsed.protocol}//${altHostname}${parsed.pathname}`;
     const result = await tryFetch(altUrl, randomUserAgent());
     if (result.statusCode === 200 && result.html.length > 500) {
+      return result;
+    }
+    // Also stop here if the alt URL gives a definitive not-found
+    if (result.statusCode === 404) {
       return result;
     }
   } catch {}

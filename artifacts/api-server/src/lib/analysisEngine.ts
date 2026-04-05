@@ -88,7 +88,7 @@ function updateStep(job: AnalysisJob, name: string, status: AnalysisStepInfo["st
   job.progress = Math.round((completed / job.steps.length) * 100);
 }
 
-async function scrapeCompany(url: string): Promise<{
+interface ScrapeResult {
   main: ReturnType<typeof extractMetaTags>;
   mainHtml: string;
   mainText: string;
@@ -96,7 +96,9 @@ async function scrapeCompany(url: string): Promise<{
   pricingHtml: string;
   featuresHtml: string;
   finalUrl: string;
-}> {
+}
+
+async function scrapeCompany(url: string): Promise<ScrapeResult> {
   const { main, pricing, features } = await scrapeMultiplePages(url);
   const meta = extractMetaTags(main.html);
   const text = extractText(main.html);
@@ -148,7 +150,7 @@ async function analyzeCompany(
   url: string,
   isOwn: boolean,
   job: AnalysisJob
-): Promise<CompanyProfile> {
+): Promise<{ profile: CompanyProfile; scrapeResult: ScrapeResult }> {
   const domain = extractDomain(url);
   const stepName = `scrape_${domain}`;
 
@@ -159,7 +161,7 @@ async function analyzeCompany(
   updateStep(job, stepName, "running", "Extracting data...");
 
   const pricing = extractPricingInfo(scraped.mainHtml, scraped.pricingHtml);
-  const techStack = detectTechStack(scraped.mainHtml, scraped.mainHeaders);
+  const techStack = detectTechStack(scraped.mainHtml, scraped.mainHeaders, scraped.mainText);
   const seo = buildSeoProfile(scraped.mainHtml, scraped.main, domain, scraped.finalUrl);
   const messaging = buildMessaging(scraped.mainHtml);
   const features = extractPageFeatures(
@@ -204,11 +206,12 @@ async function analyzeCompany(
 
   updateStep(job, stepName, "complete", `${domain} analyzed`);
 
-  return baseProfile;
+  return { profile: baseProfile, scrapeResult: scraped };
 }
 
 async function enrichWithAI(
   profiles: CompanyProfile[],
+  scrapeCache: Map<string, ScrapeResult>,
   job: AnalysisJob
 ): Promise<CompanyProfile[]> {
   updateStep(job, "ai_analyze", "running", "Running AI enrichment...");
@@ -216,12 +219,17 @@ async function enrichWithAI(
   const enriched = await Promise.all(
     profiles.map(async (profile) => {
       try {
-        const scraped = await scrapeCompany(profile.url);
+        // Reuse the already-scraped data — no second round-trip
+        const cached = scrapeCache.get(profile.domain);
+        const mainText = cached?.mainText ?? "";
+        const pricingText = cached ? extractText(cached.pricingHtml) : "";
+        const featuresText = cached ? extractText(cached.featuresHtml) : "";
+
         const aiData = await analyzeCompanyWithAI(
           profile.domain,
-          scraped.mainText,
-          extractText(scraped.pricingHtml),
-          extractText(scraped.featuresHtml),
+          mainText,
+          pricingText,
+          featuresText,
           profile
         );
 
@@ -293,14 +301,17 @@ export async function runAnalysis(job: AnalysisJob): Promise<void> {
 
     const allUrls = [job.yourUrl, ...job.competitorUrls];
 
-    // Scrape all companies in parallel
-    const profilePromises = allUrls.map((url, i) =>
-      analyzeCompany(url, i === 0, job)
+    // Scrape all companies in parallel; collect scraped data for reuse in AI step
+    const scrapeResults = await Promise.all(
+      allUrls.map((url, i) => analyzeCompany(url, i === 0, job))
     );
-    const profiles = await Promise.all(profilePromises);
+    const profiles = scrapeResults.map((r) => r.profile);
+    const scrapeCache = new Map<string, ScrapeResult>(
+      scrapeResults.map((r) => [r.profile.domain, r.scrapeResult])
+    );
 
-    // AI enrichment
-    const enrichedProfiles = await enrichWithAI(profiles, job);
+    // AI enrichment — reuses cached scraped data, no second round-trip
+    const enrichedProfiles = await enrichWithAI(profiles, scrapeCache, job);
 
     const ownCompany = enrichedProfiles[0];
     const competitors = enrichedProfiles.slice(1);

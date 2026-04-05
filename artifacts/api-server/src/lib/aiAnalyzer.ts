@@ -99,13 +99,40 @@ async function callOpenAI(
   return data.choices[0]?.message?.content ?? "";
 }
 
+/** Strip markdown formatting from a single string value */
+function stripMarkdownFromString(s: string): string {
+  return s
+    .replace(/\*\*(.+?)\*\*/g, "$1")   // **bold**
+    .replace(/\*(.+?)\*/g, "$1")        // *italic*
+    .replace(/`(.+?)`/g, "$1")          // `code`
+    .replace(/#{1,6}\s+/g, "")          // # headers
+    .replace(/^\s*[-*+]\s+/gm, "")      // bullet list markers
+    .replace(/^\s*\d+\.\s+/gm, "")      // numbered list markers
+    .trim();
+}
+
+/** Recursively strip markdown from all string values in a parsed JSON object */
+function stripMarkdown<T>(value: T): T {
+  if (typeof value === "string") return stripMarkdownFromString(value) as unknown as T;
+  if (Array.isArray(value)) return value.map(stripMarkdown) as unknown as T;
+  if (value !== null && typeof value === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      result[k] = stripMarkdown(v);
+    }
+    return result as T;
+  }
+  return value;
+}
+
 function safeJson<T>(text: string, fallback: T): T {
   try {
     const match = text.match(/```(?:json)?\s*([\s\S]*?)```/) ||
       text.match(/(\{[\s\S]*\})/) ||
       text.match(/(\[[\s\S]*\])/);
     const jsonStr = match ? match[1] : text;
-    return JSON.parse(jsonStr) as T;
+    const parsed = JSON.parse(jsonStr) as T;
+    return stripMarkdown(parsed);
   } catch {
     return fallback;
   }
@@ -159,7 +186,7 @@ Return ONLY valid JSON, no markdown, no explanation.`;
       {
         role: "system",
         content:
-          "You are a competitive intelligence analyst. Extract accurate, factual information from website content. Return only valid JSON.",
+          "You are a competitive intelligence analyst. Extract accurate, factual information from website content. Return only valid JSON. IMPORTANT: All string values must be plain text — no markdown, no asterisks, no backticks, no hashtags, no bullet characters.",
       },
       { role: "user", content: prompt },
     ]);
@@ -207,7 +234,7 @@ Return ONLY valid JSON.`;
     const response = await callOpenAI([
       {
         role: "system",
-        content: "You are a senior competitive intelligence analyst. Be specific and data-driven.",
+        content: "You are a senior competitive intelligence analyst. Be specific and data-driven. All string values must be plain text — no markdown, no asterisks, no backticks, no hashtags.",
       },
       { role: "user", content: prompt },
     ]);
@@ -258,7 +285,7 @@ Be specific and actionable. Return ONLY valid JSON.`;
         {
           role: "system",
           content:
-            "You are a sales enablement expert creating battle cards. Be specific, direct, and actionable.",
+            "You are a sales enablement expert creating battle cards. Be specific, direct, and actionable. All string values must be plain text — no markdown, no asterisks, no backticks, no hashtags.",
         },
         { role: "user", content: prompt },
       ]);
@@ -324,7 +351,7 @@ Professional analyst tone. Plain text only, no markdown, no bullet points.`;
       1000
     );
 
-    return response.trim();
+    return stripMarkdownFromString(response.trim());
   } catch (err) {
     logger.error({ err }, "Competitive brief generation failed");
     return null;

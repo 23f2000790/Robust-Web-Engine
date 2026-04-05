@@ -103,9 +103,42 @@ const TECH_SIGNATURES: TechSignature[] = [
   { name: "Recaptcha", category: "other", patterns: [/recaptcha/i, /google\.com\/recaptcha/i] },
 ];
 
+// Plain-text patterns used when only Jina-extracted text is available (no script tags)
+const TEXT_TECH_SIGNATURES: TechSignature[] = [
+  { name: "React", category: "frontend", patterns: [/\breact\.js\b/i, /\breactjs\b/i, /built with react/i] },
+  { name: "Next.js", category: "frontend", patterns: [/\bnext\.js\b/i, /\bnextjs\b/i, /powered by next/i] },
+  { name: "Vue.js", category: "frontend", patterns: [/\bvue\.js\b/i, /\bvuejs\b/i] },
+  { name: "Nuxt.js", category: "frontend", patterns: [/\bnuxt\.js\b/i, /\bnuxtjs\b/i] },
+  { name: "Angular", category: "frontend", patterns: [/\bangular\.js\b/i, /\bangularjs\b/i] },
+  { name: "Svelte", category: "frontend", patterns: [/\bsvelte\b/i] },
+  { name: "Webflow", category: "frontend", patterns: [/\bwebflow\b/i, /made in webflow/i, /built with webflow/i] },
+  { name: "Framer", category: "frontend", patterns: [/\bframer\b/i, /powered by framer/i, /built with framer/i] },
+  { name: "Tailwind CSS", category: "frontend", patterns: [/\btailwind\b/i, /tailwind css/i] },
+  { name: "WordPress", category: "backend", patterns: [/\bwordpress\b/i, /powered by wordpress/i] },
+  { name: "Shopify", category: "backend", patterns: [/\bshopify\b/i] },
+  { name: "Wix", category: "backend", patterns: [/\bwix\b/i, /wix\.com/i] },
+  { name: "Squarespace", category: "backend", patterns: [/\bsquarespace\b/i] },
+  { name: "Ghost", category: "backend", patterns: [/\bghost\b.*blog/i, /powered by ghost/i] },
+  { name: "Google Analytics", category: "analytics", patterns: [/google analytics/i] },
+  { name: "Segment", category: "analytics", patterns: [/\bsegment\.com\b/i] },
+  { name: "Mixpanel", category: "analytics", patterns: [/\bmixpanel\b/i] },
+  { name: "Hotjar", category: "analytics", patterns: [/\bhotjar\b/i] },
+  { name: "Posthog", category: "analytics", patterns: [/\bposthog\b/i] },
+  { name: "Plausible", category: "analytics", patterns: [/\bplausible\b/i] },
+  { name: "Vercel", category: "hosting", patterns: [/\bvercel\b/i, /hosted on vercel/i] },
+  { name: "Netlify", category: "hosting", patterns: [/\bnetlify\b/i] },
+  { name: "AWS", category: "hosting", patterns: [/amazon web services/i, /\baws\b.*cloud/i] },
+  { name: "Stripe", category: "other", patterns: [/\bstripe\b/i] },
+  { name: "Intercom", category: "other", patterns: [/\bintercom\b/i] },
+  { name: "HubSpot", category: "other", patterns: [/\bhubspot\b/i] },
+  { name: "Supabase", category: "other", patterns: [/\bsupabase\b/i] },
+  { name: "Firebase", category: "other", patterns: [/\bfirebase\b/i] },
+];
+
 export function detectTechStack(
   html: string,
-  headers: Record<string, string>
+  headers: Record<string, string>,
+  plainText?: string
 ): TechStack {
   const stack: TechStack = {
     frontend: [],
@@ -156,6 +189,26 @@ export function detectTechStack(
     if (/node/i.test(server) && !seen.has("Node.js")) {
       stack.backend.push("Node.js");
       seen.add("Node.js");
+    }
+  }
+
+  // Secondary scan: plain text mentions (useful when Jina returned text with no script tags)
+  if (plainText && plainText.length > 100) {
+    for (const sig of TEXT_TECH_SIGNATURES) {
+      if (seen.has(sig.name)) continue;
+      for (const pattern of sig.patterns) {
+        const match =
+          typeof pattern === "string"
+            ? plainText.toLowerCase().includes(pattern.toLowerCase())
+            : pattern.test(plainText);
+        if (match) {
+          if (!stack[sig.category].includes(sig.name)) {
+            stack[sig.category].push(sig.name);
+          }
+          seen.add(sig.name);
+          break;
+        }
+      }
     }
   }
 
